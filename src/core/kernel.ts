@@ -61,9 +61,11 @@ export class Kernel {
     const pass = encoder.beginComputePass();
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, bindGroup);
+    const endDispatch = this.ctx.profiler?.beginDispatch(`kernel:${this.entryPoint}`, workgroups);
     pass.dispatchWorkgroups(workgroups[0], workgroups[1] || 1, workgroups[2] || 1);
     pass.end();
     this.ctx.queue.submit([encoder.finish()]);
+    endDispatch?.();
   }
 
   /**

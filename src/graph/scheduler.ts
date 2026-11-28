@@ -122,8 +122,10 @@ export class Scheduler {
       pass.setPipeline(pipeline);
       pass.setBindGroup(0, bindGroup);
       const [wx, wy, wz] = step.workgroups(n.shape);
+      const endDispatch = this.ctx.profiler?.beginDispatch(n.op.name, [wx, wy || 1, wz || 1]);
       pass.dispatchWorkgroups(wx, wy || 1, wz || 1);
       pass.end();
+      endDispatch?.();
     }
 
     queue.submit([encoder.finish()]);

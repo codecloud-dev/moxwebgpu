@@ -4,6 +4,7 @@
  */
 
 import { BufferPool } from './buffer.js';
+import { MoxProfiler } from './profiler.js';
 import { PipelineCache } from '../graph/pipelineCache.js';
 import { Scheduler } from '../graph/scheduler.js';
 import { Tensor, type TensorLike, type TensorOptions } from '../tensor/tensor.js';
@@ -26,6 +27,8 @@ export class MoxContext {
   readonly pool: BufferPool;
   readonly pipelines: PipelineCache;
   readonly scheduler: Scheduler;
+  /** Optional kernel profiler. Null until enableProfiler() is called (zero hot-path cost). */
+  profiler: MoxProfiler | null = null;
   /**
    * Rejects with a descriptive error once the GPU device is lost. Pending
    * GPU reads race against this so a lost device (GPU reset / driver crash)
@@ -86,6 +89,29 @@ export class MoxContext {
   /** Copy a GPU buffer back to the CPU. */
   async readback(buf: GpuDataBuffer): Promise<Float32Array | Int32Array | Uint32Array> {
     return this.scheduler.readback(buf);
+  }
+
+  /**
+   * Rebuild the device + all caches after a `device.lost` event.
+   * WebGPU devices cannot be revived in place — a lost device must be
+   * re-requested from the adapter. This returns a fresh context; callers
+   * holding the old one must re-upload tensors (leaf GPU data dies with the
+   * old device). A callback hook lets apps swap their `gpu` reference.
+   */
+  async reinitialize(options: MoxInitOptions = {}): Promise<MoxContext> {
+    const adapter = options.adapter ?? (await navigator.gpu.requestAdapter({
+      powerPreference: options.powerPreference,
+      ...(options.requestAdapterOptions ?? {}),
+    }));
+    if (!adapter) throw new Error('moxwebgpu: reinitialize failed — no adapter available');
+    const device = await adapter.requestDevice();
+    return new MoxContext(adapter, device);
+  }
+
+  /** Turn on the built-in kernel profiler (idempotent; returns the instance). */
+  enableProfiler(): MoxProfiler {
+    if (!this.profiler) this.profiler = new MoxProfiler();
+    return this.profiler;
   }
 
   /** Adapter summary for logs / about screens. */

@@ -19,12 +19,27 @@ import { numElements } from '../core/dtype.js';
 function reverseTopo(root: LazyNode): LazyNode[] {
   const order: LazyNode[] = [];
   const seen = new Set<LazyNode>();
+  // DAG validation: a cyclic graph silently produced wrong gradients before
+  // (the `seen` guard stopped the infinite loop but skipped nodes in an
+  // arbitrary order). Detect and fail loudly instead — tinygrad/TF.js both
+  // reject cycles. `visiting` marks the current DFS stack; re-entering a node
+  // still on the stack means a real cycle (a node reached again via a *different*
+  // branch is fine and stays handled by `seen`).
+  const visiting = new Set<LazyNode>();
   const visit = (n: LazyNode): void => {
     if (seen.has(n)) return;
-    seen.add(n);
-    for (const inp of n.inputs) {
-      if (inp.kind !== 'leaf') visit(inp);
+    if (visiting.has(n)) {
+      throw new Error(
+        'moxwebgpu: autograd detected a cycle in the computation graph; ' +
+          'backward() requires a DAG (a tensor cannot depend on itself, directly or transitively).',
+      );
     }
+    visiting.add(n);
+    for (const inp of n.inputs) {
+      if (inp.kind !== 'leaf') visit(inp as LazyNode);
+    }
+    visiting.delete(n);
+    seen.add(n);
     order.push(n);
   };
   visit(root);

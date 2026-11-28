@@ -19,6 +19,20 @@ export interface TensorOptions {
   dtype?: DType;
 }
 
+/**
+ * Last-resort GPU memory reclamation. Explicit destroy()/pool.release() stays
+ * the primary path; this registry only catches leaf tensors the caller forgot
+ * to dispose (TF.js uses the same FinalizationRegistry trick). The held value
+ * keeps only the pool + buffer — never the Tensor itself — so no strong ref
+ * keeps the object alive. Guard for older runtimes without FinalizationRegistry.
+ */
+type DisposableRef = { pool: import('../core/buffer.js').BufferPool; buf: import('../core/buffer.js').GpuDataBuffer };
+const TensorFinalizer = typeof FinalizationRegistry !== 'undefined'
+  ? new FinalizationRegistry<DisposableRef>((ref) => {
+      try { ref.pool.release(ref.buf); } catch { /* device may already be destroyed */ }
+    })
+  : null;
+
 export class Tensor {
   constructor(
     public readonly ctx: MoxContext,
@@ -72,7 +86,9 @@ export class Tensor {
     const typed = asTypedArray(dtype, flat);
     const buf = ctx.pool.acquire(expected, dtype);
     ctx.queue.writeBuffer(buf.buffer, 0, typed.buffer, typed.byteOffset, typed.byteLength);
-    return new Tensor(ctx, finalShape, dtype, null, buf);
+    const t = new Tensor(ctx, finalShape, dtype, null, buf);
+    t.registerFinalizer();
+    return t;
   }
 
   /**
@@ -145,8 +161,25 @@ export class Tensor {
     return arr[0];
   }
 
+  private finalizerToken: { unregister(): void } | null = null;
+
+  /** Register the last-resort finalizer for a leaf that owns GPU data. */
+  private registerFinalizer(): void {
+    if (!TensorFinalizer || !this.data) return;
+    const ref: DisposableRef = { pool: this.ctx.pool, buf: this.data };
+    // held value = {pool, buf}; callback releases exactly once via the pool's
+    // idempotence guard. Token lets destroy() unregister to avoid double release.
+    const token = {};
+    TensorFinalizer.register(this, ref, token);
+    this.finalizerToken = token;
+  }
+
   /** Free the GPU buffer of a leaf tensor. Lazy tensors recycle via the pool. */
   destroy(): void {
+    if (this.finalizerToken && TensorFinalizer) {
+      try { TensorFinalizer.unregister(this.finalizerToken); } catch { /* ignore */ }
+      this.finalizerToken = null;
+    }
     if (this.data) {
       this.ctx.pool.release(this.data);
       this.data = null;

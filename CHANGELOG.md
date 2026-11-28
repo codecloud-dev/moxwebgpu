@@ -73,6 +73,23 @@
 
 ## [Unreleased]
 
+### 新增（本轮能力补全）
+
+- **训练底座**：新增零依赖 `SGD`（含 momentum）与 `Adam` 优化器，状态可 `serialize()/load()`；`saveCheckpoint()` / `loadCheckpoint()` 把权重 + 优化器动量一起存成可 JSON 化的对象，支持中断续训、跨机器迁移。
+- **safetensors 加载器**：手写最小解析器（零依赖），`listSafetensors()` / `readTensor()` / `loadTensor()` / `loadAll()` 支持 F32/F16/I32/I64，权重可直接读进 GPU 当 leaf tensor。
+- **int8 量化**：`quantizeInt8()` / `dequantizeInt8()` 逐张量仿射量化，配套 JSON 安全的序列化。
+- **内置 profiler**：`gpu.enableProfiler()` 打开后记录每个 kernel 的 dispatch 次数与 CPU 侧耗时，`report()` 输出可粘贴的表格；关闭时热路径仅一次空判断。
+- **device.lost 恢复**：`MoxContext.reinitialize()` 在设备丢失后重新申请 device + 重建缓存（旧设备不可原地复活，叶子张量需重传）。
+
+### 修复
+
+- `autograd` 增加显式 DAG 环检测：循环计算图现在抛清晰错误，不再静默产生错误梯度。
+- 叶子张量注册 `FinalizationRegistry` 兜底：调用方忘记 `destroy()` 时，GC 后自动把 GPU buffer 归还池（显式 destroy 会 unregister，不双释放）。
+- safetensors F32 读取改为拷贝而非 buffer 视图：头部长度非 4 字节对齐时不再抛 `Float32Array` 对齐错误。
+
+### 说明
+
+`PipelineCache`（shader 按 hash 缓存）此前已存在，本轮未重复实现；多 GPU pass 算子融合仍是路线图项（执行层融合需改 codegen/scheduler，未经验证不贸然开启）。
 计划中(见 README 路线图):f16/bf16、tensor-core matmul、多 GPU pass 融合、生态集成。
 
 ## [1.1.0] - 2026-11-01

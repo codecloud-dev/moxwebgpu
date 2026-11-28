@@ -26,6 +26,21 @@ export type { OpDef, KernelStep, LazyNode, OpPlan, BindingSpec, BackwardFn } fro
 export { createNode, topoSort } from './graph/lazy.js';
 export { Scheduler } from './graph/scheduler.js';
 export { PipelineCache } from './graph/pipelineCache.js';
+export { MoxProfiler, type KernelStat, type ProfilerReport } from './core/profiler.js';
+
+// ---- training (optimizers / checkpoint / weight loading / quantization) ----
+export {
+  Optimizer, SGD, Adam, saveCheckpoint, loadCheckpoint,
+  tensorToArray, tensorFromArray,
+  type SerializedTensor, type SerializedOptimizer, type Checkpoint,
+} from './training/optimizer.js';
+export {
+  parseSafetensors, listSafetensors, readTensor, loadTensor, loadAll,
+  type SafetensorsHeader,
+} from './training/safetensors.js';
+export {
+  quantizeInt8, dequantizeInt8, serializeInt8, deserializeInt8, type QuantizedTensor,
+} from './training/quantize.js';
 
 // ---- autograd ----
 export { backward, sumTo } from './graph/autograd.js';
