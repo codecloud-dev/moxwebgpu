@@ -161,7 +161,7 @@ export class Tensor {
     return arr[0];
   }
 
-  private finalizerToken: { unregister(): void } | null = null;
+  private finalizerToken: object | null = null;
 
   /** Register the last-resort finalizer for a leaf that owns GPU data. */
   private registerFinalizer(): void {

@@ -10,6 +10,7 @@
 ### 修复
 
 - **形状维度校验**：`numElements()` 此前对负数、小数、`NaN`、`Infinity` 等非法维度静默算出错误元素个数，可能带进 uniform 与缓冲区分配；现显式报错。codegen 内重复的等价实现改为复用同一函数。
+- **类型检查**：`tsconfig.lib` 补 `ES2021`（`FinalizationRegistry` 所需），`finalizerToken` 类型由错误的 `{ unregister(): void }` 改为 `object`；修复 CI `tsc --noEmit` 既有失败，测试仍 84 通过。
 
 ## [1.2.0] - 2026-11-22
 
