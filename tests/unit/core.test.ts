@@ -281,3 +281,22 @@ describe('topoSort skips materialized subtrees', () => {
     expect(ab.consumers).toBe(0);
   });
 });
+
+// 回归：numElements 对非法维度应显式报错，而不是静默算出负数/NaN 的元素个数。
+import { numElements } from '../../src/core/dtype.js';
+describe('numElements 维度校验', () => {
+  it('合法 shape 计算正确', () => {
+    expect(numElements([])).toBe(1);
+    expect(numElements([2, 3, 4])).toBe(24);
+  });
+  it('负维度报错', () => {
+    expect(() => numElements([2, -1])).toThrow();
+  });
+  it('非整数维度报错', () => {
+    expect(() => numElements([2, 3.5])).toThrow();
+  });
+  it('非有限维度报错', () => {
+    expect(() => numElements([Infinity])).toThrow();
+    expect(() => numElements([NaN])).toThrow();
+  });
+});

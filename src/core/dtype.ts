@@ -35,6 +35,13 @@ export function asTypedArray(dtype: DType, data: ArrayLike<number>): Float32Arra
 
 export function numElements(shape: readonly number[]): number {
   let n = 1;
-  for (const d of shape) n *= d;
+  for (const d of shape) {
+    // 维度必须是非负整数；负数/小数/NaN/Infinity 会让缓冲区尺寸算错，
+    // 宁可在入口显式报错，也不要把非法 shape 带进 uniform 与内存分配。
+    if (!Number.isSafeInteger(d) || d < 0) {
+      throw new Error(`moxwebgpu: invalid dimension ${d} in shape [${shape}]`);
+    }
+    n *= d;
+  }
   return n;
 }

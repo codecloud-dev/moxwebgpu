@@ -13,7 +13,7 @@
  */
 
 import type { DType } from '../core/dtype.js';
-import { dtypeInfo } from '../core/dtype.js';
+import { dtypeInfo, numElements } from '../core/dtype.js';
 
 /* ------------------------------------------------------------------ */
 /* Formatting helpers                                                  */
@@ -648,9 +648,7 @@ export function encodeCopyUniform(shape: number[], inStrides: number[], outStrid
 }
 
 function numElementsOf(shape: number[]): number {
-  let n = 1;
-  for (const d of shape) n *= d;
-  return n;
+  return numElements(shape);
 }
 
 /* ------------------------------------------------------------------ */

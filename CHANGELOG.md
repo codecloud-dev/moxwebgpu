@@ -5,6 +5,12 @@
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/),
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.2.1] - 2026-12-03
+
+### 修复
+
+- **形状维度校验**：`numElements()` 此前对负数、小数、`NaN`、`Infinity` 等非法维度静默算出错误元素个数，可能带进 uniform 与缓冲区分配；现显式报错。codegen 内重复的等价实现改为复用同一函数。
+
 ## [1.2.0] - 2026-11-22
 
 ### 新增
