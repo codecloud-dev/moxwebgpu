@@ -22,10 +22,13 @@ describe('int8 quantization', () => {
     }
   });
 
-  it('handles a constant tensor', () => {
+  it('handles a constant tensor (round-trips to the original value)', () => {
     const q = quantizeInt8(new Float32Array([3, 3, 3]), [3]);
     expect(Number.isFinite(q.scale)).toBe(true);
-    expect(dequantizeInt8(q).length).toBe(3);
+    expect(q.scale).toBeGreaterThan(0);
+    const back = dequantizeInt8(q);
+    expect(back.length).toBe(3);
+    for (const v of back) expect(v).toBeCloseTo(3, 5);
   });
 
   it('serializes to JSON-safe form', () => {

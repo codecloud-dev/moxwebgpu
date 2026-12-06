@@ -1,13 +1,13 @@
 /**
- * Pipeline cache: WGSL -> GPUComputePipeline, memoized by shader hash so
- * repeated ops of the same kind & dtype reuse compiled pipelines.
+ * Pipeline cache: WGSL -> GPUComputePipeline, memoized by the exact source
+ * text so repeated ops reuse compiled pipelines. A hash is NOT used as the
+ * key: even a 64-bit hash can collide, and reusing the wrong pipeline would
+ * silently compute wrong results.
  */
-
-import { hashString } from '../util/hash.js';
 
 export class PipelineCache {
   private device: GPUDevice;
-  private cache = new Map<string, GPUComputePipeline>();
+  private cache = new Map<string, Map<string, GPUComputePipeline>>();
 
   constructor(device: GPUDevice) {
     this.device = device;
@@ -19,8 +19,12 @@ export class PipelineCache {
    * share one pipeline regardless of which op instance produced them.
    */
   get(wgsl: string, entryPoint = 'main'): GPUComputePipeline {
-    const key = `${hashString(wgsl)}:${entryPoint}`;
-    let pipeline = this.cache.get(key);
+    let byEntry = this.cache.get(wgsl);
+    if (!byEntry) {
+      byEntry = new Map();
+      this.cache.set(wgsl, byEntry);
+    }
+    let pipeline = byEntry.get(entryPoint);
     if (!pipeline) {
       const module = this.device.createShaderModule({ code: wgsl });
       // WebGPU validation failures are silent by design (invalid object +
@@ -36,13 +40,15 @@ export class PipelineCache {
         layout: 'auto',
         compute: { module, entryPoint },
       });
-      this.cache.set(key, pipeline);
+      byEntry.set(entryPoint, pipeline);
     }
     return pipeline;
   }
 
   /** Number of compiled pipelines currently cached. */
   get size(): number {
-    return this.cache.size;
+    let total = 0;
+    for (const byEntry of this.cache.values()) total += byEntry.size;
+    return total;
   }
 }

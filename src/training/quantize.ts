@@ -27,13 +27,20 @@ export function quantizeInt8(values: Float32Array, shape: number[]): QuantizedTe
     throw new Error('moxwebgpu: quantizeInt8 requires finite values');
   }
   if (min === max) {
-    // Constant tensor: scale 1, zero point at 0, all values 0 (dequant = 0).
-    // Use a tiny scale so dequant recovers the constant via zeroPoint trick.
-    const z = Math.max(0, Math.min(255, Math.round(-min)));
-    const scale = min === 0 ? 1 : 1;
+    if (min === 0) {
+      // Zero is exact with the canonical affine parameters.
+      return { shape: [...shape], scale: 1, zeroPoint: 0, data: new Uint8Array(values.length) };
+    }
+    // A constant has zero dynamic range, so (max-min)/255 would be 0 (and
+    // divide-by-zero on dequant). Instead use the full 8-bit range: put the
+    // constant on one endpoint and zeroPoint on the other. Then
+    // (q - zeroPoint) * scale === min, so the round-trip preserves the value.
+    // min is a finite, non-zero f32, hence |min|/255 is strictly positive.
+    const scale = Math.abs(min) / 255;
+    const positive = min > 0;
     const data = new Uint8Array(values.length);
-    data.fill(z);
-    return { shape: [...shape], scale, zeroPoint: z, data };
+    data.fill(positive ? 255 : 0);
+    return { shape: [...shape], scale, zeroPoint: positive ? 0 : 255, data };
   }
   const scale = (max - min) / 255;
   const zeroPoint = Math.round(-min / scale);

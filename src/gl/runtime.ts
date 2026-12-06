@@ -55,6 +55,10 @@ export class GlRuntime {
   readonly gl: WebGL2RenderingContext;
   private readonly maxWidth: number;
   private readonly programs = new Map<string, WebGLProgram>();
+  /** Every texture we own, so destroy() can release them all. */
+  private readonly textures = new Set<WebGLTexture>();
+  /** At most one framebuffer per texture; reused by every pass/readback. */
+  private readonly fbos = new Map<WebGLTexture, WebGLFramebuffer>();
   private readonly quad: WebGLBuffer;
   private readonly vs: WebGLShader;
 
@@ -94,10 +98,13 @@ export class GlRuntime {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, width, height, 0, gl.RGBA, gl.FLOAT, null);
+    this.textures.add(tex);
     return tex;
   }
 
   private fbo(tex: WebGLTexture): WebGLFramebuffer {
+    const cached = this.fbos.get(tex);
+    if (cached) return cached;
     const gl = this.gl;
     const fb = gl.createFramebuffer()!;
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
@@ -107,6 +114,7 @@ export class GlRuntime {
       gl.deleteFramebuffer(fb);
       throw new Error(`moxwebgpu/gl2: framebuffer incomplete (0x${status.toString(16)})`);
     }
+    this.fbos.set(tex, fb);
     return fb;
   }
 
@@ -253,6 +261,14 @@ export class GlRuntime {
 
   destroy(): void {
     const gl = this.gl;
+    // Unbind first: a deleted-but-still-bound FBO/texture keeps GPU memory
+    // alive on some drivers and must never be reused by a later pass.
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    for (const fb of this.fbos.values()) gl.deleteFramebuffer(fb);
+    for (const tex of this.textures) gl.deleteTexture(tex);
+    this.fbos.clear();
+    this.textures.clear();
     for (const p of this.programs.values()) gl.deleteProgram(p);
     this.programs.clear();
     gl.deleteShader(this.vs);

@@ -18,9 +18,15 @@
 - 发布工作流默认启用：推 `v*` tag 即通过 OIDC provenance 发布；仅当仓库变量 `DISABLE_NPM_PUBLISH=true` 时停发。
 - 同步中英文 README 的版本号、测试数量与状态表。
 
+### 修复
+
+- **量化常数张量**：`quantizeInt8` 在 `min===max` 时使用退化 scale，导致任意非零常数反量化后变成 0；现按 uint8 全区间映射到端点（`zeroPoint` 取另一端），保证常数 round-trip 正确且 scale 恒大于 0。
+- **WebGL2 资源泄漏**：`GlRuntime` 每次运算/readback 都新建 FBO 且从不释放纹理；现按纹理缓存 FBO 复用，并在 `destroy()` 中解绑后删除全部 texture/framebuffer。
+- **pipeline 缓存碰撞**：`PipelineCache` 不再用 32 位 djb2 哈希当 key，改为按精确 WGSL 源文本 + entryPoint 索引；`hashString` 升级为 64 位诊断 id，仅作诊断用途。
+
 ### 验证
 
-- `pnpm exec tsc --noEmit`、`pnpm build`、`pnpm test`（97 单元）、`pnpm test:gpu`（43 端到端，含 6 WebGL2）、`pnpm test:gl2`（6）均真实通过。
+- `pnpm exec tsc --noEmit`、`pnpm build`、`pnpm test`（104 单元）、`pnpm test:gpu`（43 端到端，含 6 WebGL2）、`pnpm test:gl2`（6）均真实通过。
 - WebGL2 回退与 `numElements()` 非法维度校验回归通过，未重复实现。
 
 ## [1.2.1] - 2026-12-03
