@@ -9,7 +9,8 @@
 import type { MoxContext } from './context.js';
 import type { GpuDataBuffer } from './buffer.js';
 import { STAGING_USAGE } from './buffer.js';
-import { DTYPES, type DType, makeTypedArray } from './dtype.js';
+import { DTYPES, type DType, makeTypedArray, viewTypedArray } from './dtype.js';
+import { withAsyncOptions, type AsyncOptions } from '../util/asyncOptions.js';
 
 export interface KernelOptions {
   /** Workgroup size along x used for `run(elements)` auto-gridding. Default 64. */
@@ -22,7 +23,7 @@ export interface KernelOptions {
   dtype?: DType;
 }
 
-export interface RunOptions {
+export interface RunOptions extends AsyncOptions {
   /** Total elements along x; grid becomes ceil(elements / workgroupSize). */
   elements?: number;
   /** Explicit workgroup grid — takes precedence over `elements`. */
@@ -74,6 +75,11 @@ export class Kernel {
    * moxwebgpu storage buffers are).
    */
   async run(buffers: (GPUBuffer | GpuDataBuffer)[], opts: RunOptions = {}): Promise<Float32Array | Int32Array | Uint32Array> {
+    // Each attempt dispatches again so a retry cannot return a stale readback.
+    return withAsyncOptions(() => this.runOnce(buffers, opts), opts);
+  }
+
+  private async runOnce(buffers: (GPUBuffer | GpuDataBuffer)[], opts: RunOptions): Promise<Float32Array | Int32Array | Uint32Array> {
     let wg: [number, number, number];
     if (opts.workgroups) {
       wg = opts.workgroups;
@@ -104,22 +110,21 @@ export class Kernel {
 
     const { device, queue } = this.ctx;
     const staging = device.createBuffer({ size: bytes, usage: STAGING_USAGE, label: 'moxwebgpu-kernel-staging' });
-    const encoder = device.createCommandEncoder();
-    encoder.copyBufferToBuffer(gpuBuf, 0, staging, 0, bytes);
-    queue.submit([encoder.finish()]);
+    let mapped = false;
     try {
+      const encoder = device.createCommandEncoder();
+      encoder.copyBufferToBuffer(gpuBuf, 0, staging, 0, bytes);
+      queue.submit([encoder.finish()]);
       // Race the device-lost promise: on device loss mapAsync never settles.
       await Promise.race([staging.mapAsync(GPUMapMode.READ), this.ctx.deviceLost]);
-    } catch (err) {
+      mapped = true;
+      const bytesView = new Uint8Array(staging.getMappedRange());
+      const out = makeTypedArray(dtype, elements);
+      out.set(viewTypedArray(dtype, bytesView.buffer, bytesView.byteOffset, elements));
+      return out;
+    } finally {
+      if (mapped) staging.unmap();
       staging.destroy();
-      throw err;
     }
-    const Ctor = DTYPES[dtype].array as any;
-    const mapped = new Uint8Array(staging.getMappedRange());
-    const out = makeTypedArray(dtype, elements);
-    out.set(new Ctor(mapped.buffer, mapped.byteOffset, elements));
-    staging.unmap();
-    staging.destroy();
-    return out;
   }
 }

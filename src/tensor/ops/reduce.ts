@@ -189,7 +189,7 @@ export function axisReduceOpDef(name: string, spec: ReduceSpec): OpDef {
     outShape: (shapes, attrs) => {
       const s = shapes[0];
       if (s.length <= 1) return [1];
-      const ax = normAxis(attrs.axis, s.length);
+      const ax = normAxis(attrs.axis as number, s.length);
       return s.filter((_, d) => d !== ax);
     },
     outDtype: (dtypes) => dtypes[0],
@@ -197,7 +197,7 @@ export function axisReduceOpDef(name: string, spec: ReduceSpec): OpDef {
       const dtype: DType = dtypes[0];
       checkFloatOnly(spec, dtype, name);
       const shape = shapes[0];
-      const ax = normAxis(attrs.axis, shape.length);
+      const ax = normAxis(attrs.axis as number, shape.length);
       let outer = 1;
       let inner = 1;
       for (let d = 0; d < ax; d++) outer *= shape[d];

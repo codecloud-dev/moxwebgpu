@@ -9,7 +9,6 @@ import { MoxProfiler } from '../../src/core/profiler.js';
 import { SGD, Adam } from '../../src/training/optimizer.js';
 import { createNode, topoSort, type OpDef } from '../../src/graph/lazy.js';
 import { backward } from '../../src/graph/autograd.js';
-import type { DType } from '../../src/core/dtype.js';
 
 describe('int8 quantization', () => {
   it('round-trips within tolerance', () => {
@@ -133,15 +132,12 @@ describe('autograd DAG cycle detection', () => {
   const dummyDef: OpDef = {
     name: 'dummy',
     outShape: () => [1],
-    build: () => ({ steps: [], output: {} as any }),
+    build: () => ({ steps: [] }),
   };
-  function leaf(): any {
-    return { kind: 'leaf', tensor: null, shape: [1], dtype: 'f32' as DType };
-  }
 
   it('rejects a self-referential node', () => {
     // Build a node whose input is itself (illegal DAG).
-    const n: any = createNode(dummyDef, [{ shape: [1], dtype: 'f32', node: null }], {});
+    const n = createNode(dummyDef, [{ shape: [1], dtype: 'f32', node: null }], {});
     n.inputs = [n]; // inject cycle
     expect(() => backward({ node: n, ctx: {}, toFloat: () => ({ mul: () => ({ add: () => ({}) }) }) } as any))
       .toThrow(/cycle/);
@@ -151,5 +147,12 @@ describe('autograd DAG cycle detection', () => {
     const a = createNode(dummyDef, [{ shape: [1], dtype: 'f32', node: null }], {});
     const b = createNode(dummyDef, [{ shape: [1], dtype: 'f32', node: a }], {});
     expect(topoSort(b)).toHaveLength(2);
+  });
+
+  it('rejects a cyclic graph in topoSort instead of recursing forever', () => {
+    const a = createNode(dummyDef, [{ shape: [1], dtype: 'f32', node: null }], {});
+    const b = createNode(dummyDef, [{ shape: [1], dtype: 'f32', node: a }], {});
+    a.inputs = [b];
+    expect(() => topoSort(b)).toThrow(/cycle/);
   });
 });

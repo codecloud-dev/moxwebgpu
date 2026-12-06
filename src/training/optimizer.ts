@@ -42,10 +42,18 @@ function fromBase64(b64: string): Float32Array {
   return new Float32Array(bytes.buffer);
 }
 
+function numeric(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+
+function base64List(value: unknown): string[] {
+  return Array.isArray(value) && value.every((v) => typeof v === 'string') ? value as string[] : [];
+}
+
 /** Read a leaf tensor's current values back to CPU (async GPU readback). */
 export async function tensorToArray(t: Tensor): Promise<Float32Array> {
   const arr = await t.toArray();
-  return arr instanceof Float32Array ? arr : new Float32Array(arr as any);
+  return arr instanceof Float32Array ? arr : Float32Array.from(arr);
 }
 
 /** Build a leaf tensor on the given context from CPU f32 data. */
@@ -100,9 +108,9 @@ export class SGD extends Optimizer {
   load(s: SerializedOptimizer): void {
     if (s.type !== 'sgd') throw new Error(`moxwebgpu: cannot load ${s.type} state into SGD`);
     this.lr = s.lr;
-    const st = s.state as { momentum?: number; velocity?: string[] };
-    this.momentum = st.momentum ?? 0;
-    this.velocity = (st.velocity ?? []).map(fromBase64);
+    const st = s.state as { momentum?: unknown; velocity?: unknown };
+    this.momentum = numeric(st.momentum, 0);
+    this.velocity = base64List(st.velocity).map(fromBase64);
   }
 }
 
@@ -156,13 +164,13 @@ export class Adam extends Optimizer {
   load(s: SerializedOptimizer): void {
     if (s.type !== 'adam') throw new Error(`moxwebgpu: cannot load ${s.type} state into Adam`);
     this.lr = s.lr;
-    const st = s.state as any;
-    this.t = st.t ?? 0;
-    this.beta1 = st.beta1 ?? 0.9;
-    this.beta2 = st.beta2 ?? 0.999;
-    this.eps = st.eps ?? 1e-8;
-    this.m = (st.m ?? []).map(fromBase64);
-    this.v = (st.v ?? []).map(fromBase64);
+    const st = s.state;
+    this.t = numeric(st.t, 0);
+    this.beta1 = numeric(st.beta1, 0.9);
+    this.beta2 = numeric(st.beta2, 0.999);
+    this.eps = numeric(st.eps, 1e-8);
+    this.m = base64List(st.m).map(fromBase64);
+    this.v = base64List(st.v).map(fromBase64);
   }
 }
 

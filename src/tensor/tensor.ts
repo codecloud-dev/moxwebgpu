@@ -9,10 +9,11 @@
 
 import type { MoxContext } from '../core/context.js';
 import type { GpuDataBuffer } from '../core/buffer.js';
-import type { LazyNode, OpDef } from '../graph/lazy.js';
+import type { LazyNode, OpDef, OpAttrs } from '../graph/lazy.js';
 import { createNode } from '../graph/lazy.js';
 import { backward as backwardImpl } from '../graph/autograd.js';
 import { numElements, asTypedArray, type DType } from '../core/dtype.js';
+import type { AsyncOptions } from '../util/asyncOptions.js';
 
 export interface TensorOptions {
   shape?: number[];
@@ -95,7 +96,7 @@ export class Tensor {
    * Attach an op to this tensor: returns a new lazy tensor. All prototype
    * methods funnel through here.
    */
-  apply(op: OpDef, inputs: Tensor[], attrs: any = {}): Tensor {
+  apply(op: OpDef, inputs: Tensor[], attrs: OpAttrs = {}): Tensor {
     const node = createNode(op, inputs, attrs);
     return new Tensor(this.ctx, node.shape, node.dtype, node, null);
   }
@@ -150,14 +151,14 @@ export class Tensor {
   }
 
   /** Execute (if needed) and copy the result back to the CPU. */
-  async toArray(): Promise<Float32Array | Int32Array | Uint32Array> {
+  async toArray(options?: AsyncOptions): Promise<Float32Array | Int32Array | Uint32Array> {
     const buf = await this.toBuffer();
-    return this.ctx.scheduler.readback(buf);
+    return this.ctx.scheduler.readback(buf, options);
   }
 
   /** Convenience for scalar results: first element as a JS number. */
-  async item(): Promise<number> {
-    const arr = await this.toArray();
+  async item(options?: AsyncOptions): Promise<number> {
+    const arr = await this.toArray(options);
     return arr[0];
   }
 
@@ -254,22 +255,27 @@ export type TensorLike = number | number[] | number[][] | number[][][] | Float32
 function inferShape(data: TensorLike): { shape: number[]; flat: number[] } {
   if (typeof data === 'number') return { shape: [], flat: [data] };
   if (ArrayBuffer.isView(data)) {
-    return { shape: [(data as Float32Array).length], flat: Array.from(data as Float32Array) };
+    return { shape: [data.length], flat: Array.from(data) };
   }
   const shape: number[] = [];
-  let level: any = data;
+  let level: unknown = data;
   while (Array.isArray(level)) {
     shape.push(level.length);
     level = level[0];
   }
   const flat: number[] = [];
-  flatten(data as number[], flat);
+  flatten(data as unknown[], flat);
   return { shape, flat };
 }
 
-function flatten(arr: any[], out: number[]): void {
+function flatten(arr: readonly unknown[], out: number[]): void {
   for (const x of arr) {
-    if (Array.isArray(x)) flatten(x, out);
-    else out.push(x as number);
+    if (Array.isArray(x)) {
+      flatten(x, out);
+    } else if (typeof x === 'number') {
+      out.push(x);
+    } else {
+      throw new Error(`moxwebgpu: tensor data must contain numbers, got ${typeof x}`);
+    }
   }
 }

@@ -33,6 +33,19 @@ export function asTypedArray(dtype: DType, data: ArrayLike<number>): Float32Arra
   return arr;
 }
 
+/** Reinterpret raw bytes as a typed array of `dtype` without copying. */
+export function viewTypedArray(
+  dtype: DType,
+  buffer: ArrayBufferLike,
+  byteOffset = 0,
+  length?: number,
+): Float32Array | Int32Array | Uint32Array {
+  const elements = length ?? Math.floor((buffer.byteLength - byteOffset) / DTYPES[dtype].bytes);
+  if (dtype === 'f32') return new Float32Array(buffer, byteOffset, elements);
+  if (dtype === 'i32') return new Int32Array(buffer, byteOffset, elements);
+  return new Uint32Array(buffer, byteOffset, elements);
+}
+
 export function numElements(shape: readonly number[]): number {
   let n = 1;
   for (const d of shape) {

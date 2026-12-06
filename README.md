@@ -20,7 +20,7 @@
   <a href="https://github.com/codecloud-dev/moxwebgpu/blob/main/LICENSE"><img src="https://img.shields.io/github/license/codecloud-dev/moxwebgpu?style=flat-square&color=37d5d3" alt="License"></a>
   <a href="https://github.com/codecloud-dev/moxwebgpu/stargazers"><img src="https://img.shields.io/github/stars/codecloud-dev/moxwebgpu?style=flat-square&color=ff7ac3" alt="Stars"></a>
   <a href="https://github.com/codecloud-dev/moxwebgpu/commits/main"><img src="https://img.shields.io/github/last-commit/codecloud-dev/moxwebgpu?style=flat-square&color=8a7bff" alt="Last commit"></a>
-  <a href="https://github.com/codecloud-dev/moxwebgpu"><img src="https://img.shields.io/badge/tests-66_unit-3DDC84?style=flat-square" alt="tests: 66 unit"></a>
+  <a href="https://github.com/codecloud-dev/moxwebgpu"><img src="https://img.shields.io/badge/tests-97_unit-3DDC84?style=flat-square" alt="tests: 97 unit"></a>
   <a href="https://github.com/codecloud-dev/moxwebgpu/pulls"><img src="https://img.shields.io/badge/PRs-welcome-8a7bff?style=flat-square&logo=github&logoColor=white" alt="PRs welcome"></a>
 </p>
 
@@ -50,7 +50,7 @@
   <img src="assets/demo.svg" width="760" alt="moxwebgpu 浏览器 GPU 训练动图:数据流入 GPU、损失曲线持续下降">
 </p>
 
-> **同一份源码，浏览器里跑，Node 里构建和测试。** 没有独立显卡也不耽误：Chrome 自带的 SwiftShader 软件渲染，就能把 33 个 WebGPU 端到端测试、外加 6 个 WebGL2 回退测试全跑绿。这里的 GPU 代码不是写完就搁着，每条都在真实上下文里验过。
+> **同一份源码，浏览器里跑，Node 里构建和测试。** 没有独立显卡也不耽误：Chrome 自带的 SwiftShader 软件渲染，就能把 37 个 WebGPU 端到端测试、外加 6 个 WebGL2 回退测试全跑绿。这里的 GPU 代码不是写完就搁着，每条都在真实上下文里验过。
 
 <details>
 
@@ -98,7 +98,7 @@
 | 产物    | ESM + CJS + IIFE(浏览器全局 `MoxWebGPU`)+ 完整 `.d.ts`  |
 | 数据类型  | `f32` / `i32` / `u32`                            |
 | 内置算子  | 30+(逐元素 / 归约 / 矩阵 / 形状 / NN / 类型转换)              |
-| 测试    | 67 单元测试 + **33 个 WebGPU 端到端 + 6 个 WebGL2 回退测试** + 微基准 |
+| 测试    | 97 单元测试 + **37 个 WebGPU 端到端 + 6 个 WebGL2 回退测试** + 微基准 |
 | 最低环境  | 支持 WebGPU 的浏览器(Chrome / Edge 113+);Node ≥ 18(构建) |
 
 > **moxwebgpu 适合谁**：需要在浏览器里做矩阵运算、图像处理、信号处理、ML 前向推理、并行数值计算，又不想手写一屏 WebGPU 样板代码的你。  
@@ -182,7 +182,7 @@ WebGPU 的 compute pipeline 能力极强，但裸用它做一次向量加法，�
 
 ## 📦 安装
 
-> ✅ **已发布到 npm**：包名 `@codecloud-dev/moxwebgpu`（当前 `version: 1.2.0`），OIDC 免 token 发布流程已配好（见 `.github/workflows/publish.yml`）。可直接用下方「方式二」安装；也可走「方式三」从源码构建。
+> ✅ **npm 包**：`@codecloud-dev/moxwebgpu`（当前源码版本 `1.3.0`，尚未发布；OIDC 免 token 发布流程已启用，见 `.github/workflows/publish.yml`）。已发布版本可用下方「方式二」安装；也可走「方式三」从源码构建。
 
 ### 🌐 方式一：浏览器 `<script>`(零构建)
 
@@ -225,6 +225,15 @@ pnpm build            # 产物输出到 dist/
 ## 🚀 快速上手
 
 以下示例默认 `const gpu = await mox.init();` 已执行。
+
+异步入口（`mox.init()`、`Kernel.run()`、`toArray()` 等）统一支持 `signal`、`timeoutMs`、`retries`、`retryDelayMs`：
+
+```ts
+const gpu = await mox.init({ timeoutMs: 5000, retries: 2 });
+const values = await gpu.tensor([1, 2, 3]).sum().toArray({ signal: controller.signal });
+```
+
+超时按单次尝试计时且可重试，显式取消不会重试；重试会重新请求 adapter 或重新派发内核。
 
 ### 🔹 1. 第一个张量
 
@@ -687,8 +696,8 @@ chromium \
 | 命令                       | 作用                              |
 | ------------------------ | ------------------------------- |
 | `pnpm build`             | tsup 构建 ESM / CJS / IIFE + d.ts |
-| `pnpm test`              | 67 单元测试                         |
-| `pnpm test:gpu`          | 33 WebGPU 端到端(自动 SwiftShader/xvfb) |
+| `pnpm test`              | 97 单元测试                         |
+| `pnpm test:gpu`          | 43 端到端(37 WebGPU + 6 WebGL2，自动 SwiftShader/xvfb) |
 | `pnpm test:gl2`          | 6 WebGL2 回退测试(真实 WebGL2 上下文)  |
 | `pnpm test:all`          | 三者都跑                            |
 | `pnpm bench`             | 微基准                             |
@@ -746,7 +755,7 @@ moxwebgpu/
 │           ├── shape.ts         # transpose / slice / concat
 │           └── nn.ts            # softmax
 ├── tests/
-│   ├── unit/                    # 单元测试(core / autograd / regression 共 66 例)
+│   ├── unit/                    # 单元测试(core / autograd / regression / async 共 97 例)
 │   └── gpu/
 │       ├── harness.ts           # Chrome + SwiftShader + xvfb 自动化套壳
 │       ├── ref.ts               # CPU 参考实现(matmul/softmax/argmax/argmin)

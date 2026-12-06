@@ -11,6 +11,16 @@ import type { DType } from '../core/dtype.js';
 import type { GpuDataBuffer } from '../core/buffer.js';
 import type { Tensor } from '../tensor/tensor.js';
 
+/** Opaque per-node op attributes; consumers narrow individual values. */
+export type OpAttrs = Record<string, unknown>;
+
+/** Minimal structural shape of a tensor that can be a graph input. */
+export interface TensorSource {
+  readonly shape: number[];
+  readonly dtype: DType;
+  readonly node: LazyNode | null;
+}
+
 /**
  * Reverse-mode gradient of an op.
  *  - `inputs`  : the original input Tensors (leaves or node-backed), in order
@@ -24,7 +34,7 @@ export type BackwardFn = (
   inputs: Tensor[],
   output: Tensor,
   gradOutput: Tensor,
-  attrs: any,
+  attrs: OpAttrs,
 ) => (Tensor | null)[];
 
 /**
@@ -70,24 +80,24 @@ export interface OpPlan {
 export interface OpDef {
   name: string;
   /** Output shape given input shapes + attrs. */
-  outShape: (inputShapes: number[][], attrs: any) => number[];
+  outShape: (inputShapes: number[][], attrs: OpAttrs) => number[];
   /** Output dtype given input dtypes + attrs. */
-  outDtype?: (inputDtypes: DType[], attrs: any) => DType;
+  outDtype?: (inputDtypes: DType[], attrs: OpAttrs) => DType;
   /** Build the GPU execution plan for this node. */
-  build: (inputShapes: number[][], inputDtypes: DType[], attrs: any) => OpPlan;
+  build: (inputShapes: number[][], inputDtypes: DType[], attrs: OpAttrs) => OpPlan;
   /** Optional reverse-mode gradient (see BackwardFn). Absent = no gradient. */
   backward?: BackwardFn;
 }
 
 /** A downstream reference: either another lazy node or a leaf tensor. */
-export type NodeInput = LazyNode | { kind: 'leaf'; tensor: any };
+export type NodeInput = LazyNode | { kind: 'leaf'; tensor: TensorSource };
 
 /** A node in the lazy DAG. */
 export interface LazyNode {
   /** Discriminator: always 'node' (leaves carry kind: 'leaf'). */
   kind: 'node';
   op: OpDef;
-  attrs: any;
+  attrs: OpAttrs;
   inputs: NodeInput[];
   /**
    * Shapes of `inputs` as seen when this node was created. A reshape view
@@ -104,7 +114,7 @@ export interface LazyNode {
   consumers: number;
 }
 
-export function createNode(op: OpDef, inputs: any[], attrs: any = {}): LazyNode {
+export function createNode(op: OpDef, inputs: readonly TensorSource[], attrs: OpAttrs = {}): LazyNode {
   const shapes = inputs.map((t) => t.shape);
   const dtypes = inputs.map((t) => t.dtype);
   const shape = op.outShape(shapes, attrs);
@@ -127,21 +137,33 @@ export function createNode(op: OpDef, inputs: any[], attrs: any = {}): LazyNode 
 export function topoSort(root: LazyNode): LazyNode[] {
   const order: LazyNode[] = [];
   const visited = new Set<LazyNode>();
+  const visiting = new Set<LazyNode>();
   const walk = (n: LazyNode): void => {
     if (visited.has(n)) return;
-    visited.add(n);
+    if (visiting.has(n)) {
+      throw new Error(
+        'moxwebgpu: cycle detected in the computation graph; execution requires a DAG.',
+      );
+    }
+    visiting.add(n);
     // Already-materialized nodes are not re-executed by the scheduler, so
     // their input edges must not be counted here: the scheduler releases a
     // buffer when its consumer count hits zero, and an uncounted edge would
     // leave that count permanently positive (buffer never recycled) — plus
     // force a pointless recompute of the cached subtree.
-    if (n.buffer) return;
+    if (n.buffer) {
+      visiting.delete(n);
+      visited.add(n);
+      return;
+    }
     for (const input of n.inputs) {
       if (input.kind !== 'leaf') {
         input.consumers++;
         walk(input);
       }
     }
+    visiting.delete(n);
+    visited.add(n);
     order.push(n);
   };
   walk(root);

@@ -1,5 +1,5 @@
 # 推 v* tag 时从 GitHub Actions 发包，并生成 OIDC provenance。
-# 发布闸门由 ENABLE_NPM_PUBLISH 控制，未开启时跳过。
+# 发布默认启用；仅在需要临时停发时设置仓库变量 DISABLE_NPM_PUBLISH=true。
 
 name: Publish to npm (OIDC)
 
@@ -15,8 +15,8 @@ permissions:
 
 jobs:
   publish:
-    # 未显式启用时跳过，避免推 tag / 手动触发误发 npm 包
-    if: ${{ vars.ENABLE_NPM_PUBLISH == 'true' }}
+    # 默认启用；需要临时停发时才设置仓库变量
+    if: ${{ vars.DISABLE_NPM_PUBLISH != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

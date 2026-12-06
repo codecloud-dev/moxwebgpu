@@ -103,7 +103,7 @@ function reduceMethod(
 }
 
 export function installTensorOps(proto: object): void {
-  const p = proto as any;
+  const p = proto as Record<string, unknown>;
 
   /* ---- elementwise binary (tensor or scalar operand) ----
    * NOTE: max/min elementwise forms live behind tensor.max(other)/tensor.min(other)

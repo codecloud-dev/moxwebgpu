@@ -25,11 +25,12 @@ import { Tensor } from '../../src/tensor/tensor.js';
 import { installTensorOps } from '../../src/tensor/ops/index.js';
 import { installBackward } from '../../src/tensor/ops/backward.js';
 import { backward } from '../../src/graph/autograd.js';
+import type { MoxContext } from '../../src/core/context.js';
 
 installTensorOps(Tensor.prototype);
 installBackward();
 
-const ctx: any = {};
+const ctx = {} as MoxContext;
 
 function leaf(shape: number[], reqGrad = true): Tensor {
   const t = new Tensor(ctx, shape, 'f32', null, null);
@@ -105,5 +106,24 @@ describe('autograd (shape-level, no GPU)', () => {
     loss.backward();
     expect(a.grad).not.toBeNull();
     expect(a.grad!.shape).toEqual([2, 3]);
+  });
+
+  it('rejects an indirect cycle in the backward graph', () => {
+    const x = leaf([2]);
+    const a = x.add(1);
+    const b = a.mul(2);
+    const c = b.mul(3);
+    // Close the loop: c -> a -> b -> c. Such a graph has no topological order.
+    a.node!.inputs = [c.node!];
+    expect(() => backward(c)).toThrow(/cycle/);
+  });
+
+  it('accepts a diamond DAG with a shared node', () => {
+    const x = leaf([3]);
+    const left = x.mul(2);
+    const right = x.mul(3);
+    const loss = left.add(right).sum();
+    expect(() => backward(loss)).not.toThrow();
+    expect(x.grad!.shape).toEqual([3]);
   });
 });

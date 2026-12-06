@@ -65,7 +65,7 @@ export const sliceDef: OpDef = {
   outShape: (_shapes, attrs) => {
     const inShape = _shapes[0];
     assertCopyRank(inShape.length, 'slice');
-    const { start, size } = attrs as SliceAttrs;
+    const { start, size } = attrs as unknown as SliceAttrs;
     // 链式 API 已经校验过一次，但 apply(sliceDef, ...) 可被直接调用；
     // 算子层自己再守一次，避免非法坐标变成 WGSL uniform 里的 NaN/越界读取。
     if (!Array.isArray(start) || !Array.isArray(size) ||
@@ -86,7 +86,7 @@ export const sliceDef: OpDef = {
   },
   build: (shapes, dtypes, attrs) => {
     const dtype: DType = dtypes[0];
-    const { start, size } = attrs as SliceAttrs;
+    const { start, size } = attrs as unknown as SliceAttrs;
     const inShape = shapes[0];
     const inStrides = contiguousStrides(inShape);
     const inOffset = start.reduce((acc, s, d) => acc + s * inStrides[d], 0);

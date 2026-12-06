@@ -14,7 +14,7 @@ export interface BackendInfo {
 
 /** True when a WebGPU adapter can plausibly be requested. */
 function hasWebGpu(): boolean {
-  return typeof navigator !== 'undefined' && !!(navigator as any).gpu;
+  return typeof navigator !== 'undefined' && !!navigator.gpu;
 }
 
 /** True when a WebGL2 context with float render targets can be created. */

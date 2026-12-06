@@ -51,7 +51,7 @@ export class GlTensor {
   /** Build a tensor from nested arrays or a flat array + explicit shape. */
   static from(rt: GlRuntime, data: ArrayLike<number> | number[][], shape?: GlShape): GlTensor {
     let flat: ArrayLike<number>;
-    if (Array.isArray(data) && Array.isArray((data as any)[0])) {
+    if (Array.isArray(data) && Array.isArray(data[0])) {
       const rows = data as number[][];
       flat = rows.flat();
       shape = shape ?? [rows.length, rows[0].length];

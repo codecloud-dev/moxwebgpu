@@ -22,7 +22,8 @@ export {
 
 // ---- tensor ----
 export { Tensor, type TensorLike, type TensorOptions } from './tensor/tensor.js';
-export type { OpDef, KernelStep, LazyNode, OpPlan, BindingSpec, BackwardFn } from './graph/lazy.js';
+export type { OpDef, KernelStep, LazyNode, OpPlan, BindingSpec, BackwardFn, OpAttrs } from './graph/lazy.js';
+export type { AsyncOptions } from './util/asyncOptions.js';
 export { createNode, topoSort } from './graph/lazy.js';
 export { Scheduler } from './graph/scheduler.js';
 export { PipelineCache } from './graph/pipelineCache.js';

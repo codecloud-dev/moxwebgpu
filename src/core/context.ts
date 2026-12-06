@@ -11,8 +11,9 @@ import { Tensor, type TensorLike, type TensorOptions } from '../tensor/tensor.js
 import { Kernel, type KernelOptions } from './kernel.js';
 import type { GpuDataBuffer } from './buffer.js';
 import type { DType } from './dtype.js';
+import { withAsyncOptions, type AsyncOptions } from '../util/asyncOptions.js';
 
-export interface MoxInitOptions {
+export interface MoxInitOptions extends AsyncOptions {
   /** Provide your own adapter (skip requestAdapter). */
   adapter?: GPUAdapter;
   powerPreference?: GPUPowerPreference;
@@ -57,23 +58,25 @@ export class MoxContext {
 
   /** Request an adapter + device and build the context. */
   static async init(options: MoxInitOptions = {}): Promise<MoxContext> {
-    if (typeof navigator === 'undefined' || !(navigator as any).gpu) {
-      throw new Error(
-        'moxwebgpu: WebGPU is not available here. moxwebgpu targets browsers with WebGPU (Chrome/Edge 113+). ' +
-          'For Node.js, run inside a WebGPU-enabled runtime.',
-      );
-    }
-    const adapter =
-      options.adapter ??
-      (await navigator.gpu.requestAdapter({
-        powerPreference: options.powerPreference,
-        ...(options.requestAdapterOptions ?? {}),
-      }));
-    if (!adapter) {
-      throw new Error('moxwebgpu: no suitable GPU adapter (WebGPU device unavailable or blocklisted)');
-    }
-    const device = await adapter.requestDevice();
-    return new MoxContext(adapter, device);
+    return withAsyncOptions(async () => {
+      if (typeof navigator === 'undefined' || !navigator.gpu) {
+        throw new Error(
+          'moxwebgpu: WebGPU is not available here. moxwebgpu targets browsers with WebGPU (Chrome/Edge 113+). ' +
+            'For Node.js, run inside a WebGPU-enabled runtime.',
+        );
+      }
+      const adapter =
+        options.adapter ??
+        (await navigator.gpu.requestAdapter({
+          powerPreference: options.powerPreference,
+          ...(options.requestAdapterOptions ?? {}),
+        }));
+      if (!adapter) {
+        throw new Error('moxwebgpu: no suitable GPU adapter (WebGPU device unavailable or blocklisted)');
+      }
+      const device = await adapter.requestDevice();
+      return new MoxContext(adapter, device);
+    }, options);
   }
 
   /** Create a leaf tensor from JS data. */
@@ -87,8 +90,8 @@ export class MoxContext {
   }
 
   /** Copy a GPU buffer back to the CPU. */
-  async readback(buf: GpuDataBuffer): Promise<Float32Array | Int32Array | Uint32Array> {
-    return this.scheduler.readback(buf);
+  async readback(buf: GpuDataBuffer, options?: AsyncOptions): Promise<Float32Array | Int32Array | Uint32Array> {
+    return this.scheduler.readback(buf, options);
   }
 
   /**
@@ -99,13 +102,18 @@ export class MoxContext {
    * old device). A callback hook lets apps swap their `gpu` reference.
    */
   async reinitialize(options: MoxInitOptions = {}): Promise<MoxContext> {
-    const adapter = options.adapter ?? (await navigator.gpu.requestAdapter({
-      powerPreference: options.powerPreference,
-      ...(options.requestAdapterOptions ?? {}),
-    }));
-    if (!adapter) throw new Error('moxwebgpu: reinitialize failed — no adapter available');
-    const device = await adapter.requestDevice();
-    return new MoxContext(adapter, device);
+    return withAsyncOptions(async () => {
+      if (typeof navigator === 'undefined' || !navigator.gpu) {
+        throw new Error('moxwebgpu: WebGPU is unavailable; cannot reinitialize');
+      }
+      const adapter = options.adapter ?? (await navigator.gpu.requestAdapter({
+        powerPreference: options.powerPreference,
+        ...(options.requestAdapterOptions ?? {}),
+      }));
+      if (!adapter) throw new Error('moxwebgpu: reinitialize failed — no adapter available');
+      const device = await adapter.requestDevice();
+      return new MoxContext(adapter, device);
+    }, options);
   }
 
   /** Turn on the built-in kernel profiler (idempotent; returns the instance). */
@@ -116,7 +124,7 @@ export class MoxContext {
 
   /** Adapter summary for logs / about screens. */
   info(): { vendor?: string; architecture?: string; device?: string; description?: string } {
-    const info = (this.adapter as any).info ?? {};
+    const info = this.adapter.info ?? {};
     return {
       vendor: info.vendor,
       architecture: info.architecture,

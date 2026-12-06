@@ -20,7 +20,7 @@
   <a href="https://github.com/codecloud-dev/moxwebgpu/blob/main/LICENSE"><img src="https://img.shields.io/github/license/codecloud-dev/moxwebgpu?style=flat-square&color=37d5d3" alt="License"></a>
   <a href="https://github.com/codecloud-dev/moxwebgpu/stargazers"><img src="https://img.shields.io/github/stars/codecloud-dev/moxwebgpu?style=flat-square&color=ff7ac3" alt="Stars"></a>
   <a href="https://github.com/codecloud-dev/moxwebgpu/commits/main"><img src="https://img.shields.io/github/last-commit/codecloud-dev/moxwebgpu?style=flat-square&color=8a7bff" alt="Last commit"></a>
-  <a href="https://github.com/codecloud-dev/moxwebgpu"><img src="https://img.shields.io/badge/tests-106_tests-3DDC84?style=flat-square" alt="tests: 106 tests"></a>
+  <a href="https://github.com/codecloud-dev/moxwebgpu"><img src="https://img.shields.io/badge/tests-140_tests-3DDC84?style=flat-square" alt="tests: 140 tests"></a>
   <a href="https://github.com/codecloud-dev/moxwebgpu/pulls"><img src="https://img.shields.io/badge/PRs-welcome-8a7bff?style=flat-square&logo=github&logoColor=white" alt="PRs welcome"></a>
 </p>
 
@@ -92,7 +92,7 @@ Core     BufferPool (power-of-two buckets) · PipelineCache (WGSL hash) · raw K
 - **30+ GPU ops** — elementwise, two-phase tree reductions, argmax/argmin, 16×16-tiled matmul, fused softmax, strided slicing/concat, zero-copy reshape
 - **Reverse-mode autodiff built in** — `.withGrad()` / `.backward()` fill `.grad` lazily; train models entirely in the browser (since v1.0)
 - **Silent-failure defense** — shader compile errors surfaced with line/column via `getCompilationInfo()`
-- **106 passing tests** — 67 unit (CPU-only), 33 WebGPU e2e, 6 WebGL2 fallback (real WebGL2 context); all value-checked against CPU references and green on GPU-less machines via SwiftShader + xvfb
+- **140 passing tests** — 97 unit (CPU-only), 37 WebGPU e2e, 6 WebGL2 fallback (real WebGL2 context); all value-checked against CPU references and green on GPU-less machines via SwiftShader + xvfb
 - **WebGL2 fallback** — no WebGPU? `detectBackend()` drops to a WebGL2 backend running the same tensor-style API (elementwise / matmul / reductions); WebGPU-only WGSL kernels still use the GPU path
 - **Zero runtime dependencies**, ESM + CJS + IIFE + d.ts, ~30 KB browser bundle
 
@@ -108,7 +108,7 @@ moxwebgpu is a standalone open-source library: rebuilding, properly, the WebGPU 
 
 ## 📦 Install
 
-> ✅ **Published to npm**: package name `@codecloud-dev/moxwebgpu` (current `version: 1.2.0`). OIDC token-less publish flow is wired up (`.github/workflows/publish.yml`). Install via **npm** below, or build **from source**.
+> ✅ **npm package**: `@codecloud-dev/moxwebgpu` (source version `1.3.0`, not yet published). OIDC token-less publish flow is enabled (`.github/workflows/publish.yml`). Install a published version via **npm** below, or build **from source**.
 
 **Browser `<script>` (zero build):**
 
@@ -147,6 +147,15 @@ cd moxwebgpu && pnpm install && pnpm build
 ```ts
 const gpu = await mox.init();
 ```
+
+Async entry points (`mox.init()`, `Kernel.run()`, `toArray()`, ...) accept `signal`, `timeoutMs`, `retries` and `retryDelayMs`:
+
+```ts
+const gpu = await mox.init({ timeoutMs: 5000, retries: 2 });
+const values = await gpu.tensor([1, 2, 3]).sum().toArray({ signal: controller.signal });
+```
+
+The timeout applies per attempt and is retryable; an explicit abort is not. A retry re-requests the adapter or re-dispatches the kernel, so it cannot return a stale readback.
 
 ### 🔹 Chained & lazy
 
@@ -426,8 +435,8 @@ Built-in performance design: lazy graph (one readback per chain), refcounted int
 
 | Suite | Count | Coverage |
 | ----- | ----- | -------- |
-| `tests/unit/` | 66 | byte-level uniform encoders, WGSL codegen, topo sort, OpDef shapes, autograd, regression |
-| `tests/gpu/` | **33** | elementwise / broadcast / unary chains / lazy chains / matmul ×3 / all reductions / argmax / softmax / slice / concat / reshape views / deep pipelines / raw Kernel |
+| `tests/unit/` | 97 | byte-level uniform encoders, WGSL codegen, topo sort, OpDef shapes, autograd, async options, regression |
+| `tests/gpu/` | **37 WebGPU** | elementwise / broadcast / unary chains / lazy chains / matmul ×3 / all reductions / argmax / softmax / slice / concat / reshape views / deep pipelines / raw Kernel |
 | `tests/gpu/bench/` | bench | elementwise / matmul / reduce / chain (medians) |
 
 GPU cases are value-compared against **CPU reference implementations** — not "didn't crash" tests.
@@ -450,8 +459,8 @@ chromium --enable-unsafe-webgpu --enable-features=Vulkan --no-sandbox
 | Command | What it does |
 | ------- | ------------ |
 | `pnpm build` | tsup → ESM / CJS / IIFE + d.ts |
-| `pnpm test` | 67 unit tests |
-| `pnpm test:gpu` | 33 WebGPU e2e (auto SwiftShader/xvfb) |
+| `pnpm test` | 97 unit tests |
+| `pnpm test:gpu` | 43 e2e (37 WebGPU + 6 WebGL2, auto SwiftShader/xvfb) |
 | `pnpm test:gl2` | 6 WebGL2 fallback tests (real WebGL2 context) |
 | `pnpm test:all` | both |
 | `pnpm bench` | micro-benchmarks |
@@ -480,7 +489,7 @@ moxwebgpu/
 │   ├── graph/                   # lazy(DAG/OpDef) · pipelineCache · scheduler
 │   └── tensor/                  # tensor.ts · codegen.ts · ops/{elementwise,reduce,matmul,shape,nn}
 ├── tests/
-│   ├── unit/                     # unit tests (core / autograd / regression, 66 total)
+│   ├── unit/                     # unit tests (core / autograd / async / regression, 97 total)
 │   └── gpu/                     # harness · ref(CPU) · 3 suites + bench/
 ├── scripts/run-gpu-tests.sh     # VK_ICD + xvfb wrapper
 ├── examples/browser/index.html  # liquid-glass demo
@@ -493,10 +502,10 @@ Want to add an op? `OpDef` = pure metadata (shape inference + codegen) → two t
 
 ## 🗺️ Roadmap
 
-- [x] **v0.1** — three-layer architecture, 30+ ops, 33 real GPU e2e tests, liquid-glass demo
+- [x] **v0.1** — three-layer architecture, 30+ ops, 37 real GPU e2e tests, liquid-glass demo
 - [x] **v0.2** — arbitrary-axis reductions (any rank / negative axes), integer reduction fixes, scheduler temp recycling
 - [x] **v1.0** — reverse-mode autodiff on the lazy graph, backward for matmul/softmax/sum/mean, token-free OIDC publishing to npm
-- [x] npm first publish (`@codecloud-dev/moxwebgpu`, currently `1.2.0`) + docs site live
+- [x] npm first publish (`@codecloud-dev/moxwebgpu`; source version `1.3.0` pending publish) + docs site live
 - [ ] More NN ops: layernorm / embedding / conv1d
 - [ ] Adjacent-elementwise op pass fusion (fewer dispatches)
 - [ ] Run inside a Web Worker / OffscreenCanvas

@@ -5,6 +5,24 @@
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/),
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.3.0] - 2026-12-06（待发布）
+
+### 新增
+
+- **异步控制**：`mox.init()` / `MoxContext.reinitialize()` 与 `Kernel.run()` / `Scheduler.readback()` / `Tensor.toArray()` / `Tensor.item()` 接受 `signal`、`timeoutMs`、`retries`、`retryDelayMs`。超时按单次尝试计时，超时可重试，显式取消不重试；重试会重新请求 adapter 或重新派发内核，避免读到旧结果。
+- **类型收紧**：公开 `OpDef` / `BackwardFn` 的 `attrs` 改为 `unknown` 值字典并配类型守卫；`createNode` 输入改为结构化张量源，去掉内部 `any`；TypedArray 视图统一走 `viewTypedArray()`。
+- **环检测补齐**：`topoSort()` 现在与 autograd 的反向图遍历一样显式拒绝环图并报错，避免调度阶段无限递归。
+
+### 变更
+
+- 发布工作流默认启用：推 `v*` tag 即通过 OIDC provenance 发布；仅当仓库变量 `DISABLE_NPM_PUBLISH=true` 时停发。
+- 同步中英文 README 的版本号、测试数量与状态表。
+
+### 验证
+
+- `pnpm exec tsc --noEmit`、`pnpm build`、`pnpm test`（97 单元）、`pnpm test:gpu`（43 端到端，含 6 WebGL2）、`pnpm test:gl2`（6）均真实通过。
+- WebGL2 回退与 `numElements()` 非法维度校验回归通过，未重复实现。
+
 ## [1.2.1] - 2026-12-03
 
 ### 修复
@@ -27,7 +45,7 @@
 
 ### 变更
 
-- 发布工作流改用 CI 凭据认证并保留 OIDC provenance；包功能无变化。
+- 发布工作流用 `id-token: write` + `pnpm publish --provenance --access public` 签发 OIDC provenance；仅发布链路变更，包功能无变化。
 
 ## [1.1.5] - 2026-11-21
 
@@ -37,7 +55,7 @@
 - 英文 README 的 FUNDING 链接修到本仓，不再指向旧仓库。
 ## [1.1.4] - 2026-11-19
 
-本轮是副副旗舰深度升级：不靠 issue 清单，直接真跑 GPU 数值梯度测试，抓出三个会让训练结果静默错误的真 bug，并修掉一个会让 GPU 测试拿旧构建产物验证的假绿通道。
+直接真跑 GPU 数值梯度测试，抓出三个会让训练结果静默错误的真 bug，并修掉一个会让 GPU 测试拿旧构建产物验证的假绿通道。
 
 ### 修复
 
