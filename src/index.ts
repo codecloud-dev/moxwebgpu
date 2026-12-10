@@ -54,6 +54,15 @@ export * from './tensor/codegen.js';
 export { detectBackend, hasWebGl2, GlRuntime, GlTensor, layout } from './gl/index.js';
 export type { BackendKind, BackendInfo, GlShape } from './gl/index.js';
 
+// ---- replaceable backend slots (MFP v1 bundle model) ----
+export {
+  BackendSlots,
+  isReservedBackendSlot,
+  OFFICIAL_BUNDLE_OWNER,
+  OFFICIAL_MARKET_ID,
+  type BackendSlot,
+} from './util/backendSlots.js';
+
 // ---- version ----
 // 由 tsup 构建期注入（见 tsup.config.ts 的 define），与 package.json 的 version 保持一致。
 export const MOXWEBGPU_VERSION = __MOXWEBGPU_VERSION__;

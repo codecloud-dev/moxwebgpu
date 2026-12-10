@@ -108,7 +108,7 @@ moxwebgpu is a standalone open-source library: rebuilding, properly, the WebGPU 
 
 ## 📦 Install
 
-> ✅ **npm package**: `@codecloud-dev/moxwebgpu` (source version `1.3.0`, not yet published). OIDC token-less publish flow is enabled (`.github/workflows/publish.yml`). Install a published version via **npm** below, or build **from source**.
+> ✅ **npm package**: `@codecloud-dev/moxwebgpu` (source version `1.3.1`, not yet published). OIDC token-less publish flow is enabled (`.github/workflows/publish.yml`). Install a published version via **npm** below, or build **from source**.
 
 **Browser `<script>` (zero build):**
 
@@ -505,7 +505,7 @@ Want to add an op? `OpDef` = pure metadata (shape inference + codegen) → two t
 - [x] **v0.1** — three-layer architecture, 30+ ops, 37 real GPU e2e tests, liquid-glass demo
 - [x] **v0.2** — arbitrary-axis reductions (any rank / negative axes), integer reduction fixes, scheduler temp recycling
 - [x] **v1.0** — reverse-mode autodiff on the lazy graph, backward for matmul/softmax/sum/mean, token-free OIDC publishing to npm
-- [x] npm first publish (`@codecloud-dev/moxwebgpu`; source version `1.3.0` pending publish) + docs site live
+- [x] npm first publish (`@codecloud-dev/moxwebgpu`; source version `1.3.1` pending publish) + docs site live
 - [ ] More NN ops: layernorm / embedding / conv1d
 - [ ] Adjacent-elementwise op pass fusion (fewer dispatches)
 - [ ] Run inside a Web Worker / OffscreenCanvas

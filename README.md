@@ -182,7 +182,7 @@ WebGPU 的 compute pipeline 能力极强，但裸用它做一次向量加法，�
 
 ## 📦 安装
 
-> ✅ **npm 包**：`@codecloud-dev/moxwebgpu`（当前源码版本 `1.3.0`，尚未发布；OIDC 免 token 发布流程已启用，见 `.github/workflows/publish.yml`）。已发布版本可用下方「方式二」安装；也可走「方式三」从源码构建。
+> ✅ **npm 包**：`@codecloud-dev/moxwebgpu`（当前源码版本 `1.3.1`，尚未发布；OIDC 免 token 发布流程已启用，见 `.github/workflows/publish.yml`）。已发布版本可用下方「方式二」安装；也可走「方式三」从源码构建。
 
 ### 🌐 方式一：浏览器 `<script>`(零构建)
 

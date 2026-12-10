@@ -5,6 +5,13 @@
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/),
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.3.1] - 2026-12-10
+
+### 新增
+
+- **`BackendSlots` 可替换后端插槽**：官方 WebGPU / WebGL2 后端作为 `bundle.official` 默认实现进入同一插槽表，第三方可用 `provide()` 覆盖 `inference-backend:*` / `kernel.*` 插槽，`revoke(owner)` 后入先出恢复；`resolve()` / `ownerOf()` 供上层只认插槽 key。唯一不可替换的是 `market.official` 市场信任锚。
+- 新增 `tests/unit/backend-slots.test.ts` 覆盖官方实现替换、多重覆盖逆序恢复与信任锚拒绝。
+
 ## [1.3.0] - 2026-12-06（待发布）
 
 ### 新增
