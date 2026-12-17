@@ -63,6 +63,20 @@ export {
   type BackendSlot,
 } from './util/backendSlots.js';
 
+// ---- adapter capability probing (2026 WebGPU baseline+) ----
+export {
+  TRANSIENT_ATTACHMENT_USAGE,
+  createRenderPipelineAsync,
+  dispatchForElements,
+  probeAdapterMemory,
+  withTransientAttachment,
+  withoutTransientAttachment,
+  type AdapterLike,
+  type AdapterLimitsLike,
+  type AdapterMemoryReport,
+  type DeviceLike,
+} from './util/adapterCaps.js';
+
 // ---- version ----
 // 由 tsup 构建期注入（见 tsup.config.ts 的 define），与 package.json 的 version 保持一致。
 export const MOXWEBGPU_VERSION = __MOXWEBGPU_VERSION__;

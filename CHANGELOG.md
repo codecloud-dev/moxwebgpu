@@ -5,6 +5,15 @@
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/),
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.3.2] - 2026-12-12
+
+### 新增
+
+- **Adapter 能力探测**：`probeAdapterMemory()` 汇总 WebGPU `limits` / `features` 与可选的 adapter info，给出保守的相对容量评分；浏览器没有公开「总显存」API，工具不编造该数字。
+- **异步渲染管线**：`createRenderPipelineAsync()` 优先走 `createRenderPipelineAsync`，老运行时自动回退同步创建，避免调用方维护两套分支。
+- **Transient attachment 辅助**：`withTransientAttachment()` / `withoutTransientAttachment()` 显式管理 `GPUTextureUsage.TRANSIENT_ATTACHMENT`，`dispatchForElements()` 按 adapter workgroup 上限收敛 dispatch 数。
+- 新增 `tests/unit/adapter-caps.test.ts`，覆盖能力解析、feature 位、同步/异步回退与 dispatch 钳制。
+
 ## [1.3.1] - 2026-12-10
 
 ### 新增
