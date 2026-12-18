@@ -12,6 +12,40 @@ export interface BackendInfo {
   detail: string;
 }
 
+/** Runtime capabilities needed to make a backend decision. Kept pure for tests. */
+export interface BackendCapabilities {
+  webgpu: boolean;
+  webgl2Float: boolean;
+}
+
+/**
+ * Pure backend planner. Callers can feed real capabilities in the browser or
+ * explicit values in tests; no DOM access happens here.
+ */
+export function planBackend(
+  prefer: 'auto' | 'webgpu' | 'webgl2',
+  caps: BackendCapabilities,
+): BackendInfo {
+  if (prefer === 'webgpu') {
+    return caps.webgpu
+      ? { kind: 'webgpu', detail: 'WebGPU adapter interface present' }
+      : { kind: 'unsupported', detail: 'WebGPU requested but navigator.gpu is unavailable' };
+  }
+  if (prefer === 'webgl2') {
+    return caps.webgl2Float
+      ? { kind: 'webgl2', detail: 'WebGL2 with float render targets' }
+      : { kind: 'unsupported', detail: 'WebGL2 requested but float render targets unavailable' };
+  }
+  if (caps.webgpu) return { kind: 'webgpu', detail: 'WebGPU adapter interface present' };
+  if (caps.webgl2Float) {
+    return { kind: 'webgl2', detail: 'WebGPU unavailable; fell back to WebGL2' };
+  }
+  return {
+    kind: 'unsupported',
+    detail: 'Neither WebGPU nor WebGL2 float render targets are available',
+  };
+}
+
 /** True when a WebGPU adapter can plausibly be requested. */
 function hasWebGpu(): boolean {
   return typeof navigator !== 'undefined' && !!navigator.gpu;
@@ -40,17 +74,13 @@ export function hasWebGl2(): boolean {
  * `prefer` lets callers force a backend for testing; 'auto' picks WebGPU first.
  */
 export function detectBackend(prefer: 'auto' | 'webgpu' | 'webgl2' = 'auto'): BackendInfo {
-  if (prefer === 'webgpu') {
-    return hasWebGpu()
-      ? { kind: 'webgpu', detail: 'WebGPU adapter interface present' }
-      : { kind: 'unsupported', detail: 'WebGPU requested but navigator.gpu is unavailable' };
-  }
-  if (prefer === 'webgl2') {
-    return hasWebGl2()
-      ? { kind: 'webgl2', detail: 'WebGL2 with float render targets' }
-      : { kind: 'unsupported', detail: 'WebGL2 requested but float render targets unavailable' };
-  }
-  if (hasWebGpu()) return { kind: 'webgpu', detail: 'WebGPU adapter interface present' };
-  if (hasWebGl2()) return { kind: 'webgl2', detail: 'WebGPU unavailable; fell back to WebGL2' };
-  return { kind: 'unsupported', detail: 'Neither WebGPU nor WebGL2 float render targets are available' };
+  // Keep capability probing lazy: 'webgpu' must not create a WebGL2 context,
+  // and 'auto' should not probe WebGL2 when WebGPU is already available.
+  if (prefer === 'webgpu') return planBackend(prefer, { webgpu: hasWebGpu(), webgl2Float: false });
+  if (prefer === 'webgl2') return planBackend(prefer, { webgpu: false, webgl2Float: hasWebGl2() });
+  const webgpu = hasWebGpu();
+  return planBackend(prefer, {
+    webgpu,
+    webgl2Float: webgpu ? false : hasWebGl2(),
+  });
 }

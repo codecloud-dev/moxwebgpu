@@ -51,8 +51,8 @@ export * from './tensor/codegen.js';
 
 // ---- WebGL2 fallback backend ----
 // 当 WebGPU 不可用时用同一套张量风格 API 跑在 WebGL2 上。按需引入，不影响主路径。
-export { detectBackend, hasWebGl2, GlRuntime, GlTensor, layout } from './gl/index.js';
-export type { BackendKind, BackendInfo, GlShape } from './gl/index.js';
+export { detectBackend, hasWebGl2, planBackend, GlRuntime, GlTensor, layout } from './gl/index.js';
+export type { BackendCapabilities, BackendKind, BackendInfo, GlShape } from './gl/index.js';
 
 // ---- replaceable backend slots (MFP v1 bundle model) ----
 export {

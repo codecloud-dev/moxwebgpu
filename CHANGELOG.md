@@ -5,6 +5,13 @@
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/),
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.3.3] - 2026-12-18
+
+### 变更
+
+- **后端决策纯函数化**：新增公开 `planBackend()` 与 `BackendCapabilities`，把 `auto` / `webgpu` / `webgl2` 三档选择、显式偏好不降级、无可用后端时给出明确原因等策略从 DOM 探测中剥离。`detectBackend()` 改为惰性探测后调用纯函数，保持「偏好 WebGPU 时不创建 WebGL2 上下文」的性能与副作用约束。
+- 新增 `tests/unit/backend-plan.test.ts`，覆盖优先级、回退、显式偏好不降级与失败原因文本。
+
 ## [1.3.2] - 2026-12-12
 
 ### 新增
