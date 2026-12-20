@@ -5,6 +5,12 @@
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/),
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.3.3.0001] - 2026-12-20
+
+### 新增
+
+- **端侧 WebGPU 推理协同指南**：新增 `docs/edge-inference.md`，说明用 moxwebgpu 做浏览器 / 端侧推理加速的路径（惰性张量、matmul、int8 量化、safetensors 权重加载）、CPU/GPU 分工、通过 `inference-backend:*` 可替换后端插槽与 mox-llm-studio 协同、WebGL2 回退与端侧异步控制要点。
+
 ## [1.3.3] - 2026-12-18
 
 ### 变更
